@@ -118,6 +118,19 @@ claude --plugin-dir /path/to/claude-session-handoff
 `/clear` stays a plain `/clear`: the plugin injects nothing into new sessions, so using a handoff
 is always your choice.
 
+## Keeping the cache warm
+
+```text
+/session-handoff:ping
+```
+
+Sends one minimal message to the current session; the model replies `pong` without using tools.
+The request reads the whole conversation prefix from the prompt cache, which restarts its 1-hour
+TTL at about a tenth of the base input price, instead of paying the full rewrite when you come
+back after it expired. Type it manually (about 50 minutes after your last turn) only when you
+will be back within the hour. The ping must run in the same session: a separate `claude -p` does
+not share its cache.
+
 ## Compactions and savings
 
 The plugin also shapes the compactions Claude Code does on its own. Every compaction, whether it

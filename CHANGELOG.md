@@ -7,6 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `/session-handoff:ping` command: one minimal, tool-free message that refreshes the prompt cache
+  TTL of the current session without extra tool calls.
+
 ## [0.2.1] - 2026-11-28
 
 ### Fixed
