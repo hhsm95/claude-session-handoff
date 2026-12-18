@@ -44,7 +44,8 @@ tasks:
       - task: test
 
   dev:
-    desc: Start Claude Code with this checkout loaded as a plugin
+    desc: Start Claude Code with this checkout loaded as a plugin (TARGET=<abs path> to run elsewhere)
     interactive: true
+    dir: '{{.TARGET | default .ROOT_DIR}}'
     cmds:
-      - claude --plugin-dir .
+      - claude --plugin-dir "{{.ROOT_DIR}}"

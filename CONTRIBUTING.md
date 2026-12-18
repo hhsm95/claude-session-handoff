@@ -22,7 +22,8 @@ uv run pytest -q             # tests
 ```
 
 With [Task](https://taskfile.dev) installed, `task check` runs all of the above and `task dev`
-starts Claude Code with this checkout loaded as a plugin (`claude --plugin-dir .`).
+starts Claude Code with this checkout loaded as a plugin (`claude --plugin-dir .`). Add
+`TARGET=<absolute path>` to start it in another project, for example one with saved handoffs.
 
 ## Rules
 

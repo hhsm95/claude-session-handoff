@@ -1,6 +1,12 @@
 import pytest
 
-from session_handoff.command import HandoffCommand, is_savings_command, parse_command
+from session_handoff.command import (
+    HandoffCommand,
+    ListCommand,
+    is_savings_command,
+    parse_command,
+    parse_list_command,
+)
 
 
 @pytest.mark.parametrize(
@@ -61,3 +67,27 @@ def test_flag_lookalike_stays_in_the_focus() -> None:
 )
 def test_other_prompts_are_not_the_command(prompt: str) -> None:
     assert parse_command(prompt) is None
+
+
+@pytest.mark.parametrize(
+    "prompt", ["/list", "/session-handoff:list", "  /list", "\t/list\n", "/list  "]
+)
+def test_bare_list_command_has_no_selection(prompt: str) -> None:
+    assert parse_list_command(prompt) == ListCommand(selection="")
+    assert parse_command(prompt) is None
+    assert not is_savings_command(prompt)
+
+
+@pytest.mark.parametrize(
+    ("prompt", "selection"),
+    [("/list 3", "3"), ("/session-handoff:list  12 ", "12"), ("/list two words", "two words")],
+)
+def test_list_arguments_become_the_selection(prompt: str, selection: str) -> None:
+    assert parse_list_command(prompt) == ListCommand(selection=selection)
+
+
+@pytest.mark.parametrize(
+    "prompt", ["/listx", "please /list", "", "/handoff", "/session-handoff:lists", "//list"]
+)
+def test_other_prompts_are_not_the_list_command(prompt: str) -> None:
+    assert parse_list_command(prompt) is None

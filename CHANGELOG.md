@@ -7,6 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `/session-handoff:list [number]` command: lists the project's saved handoffs with their date and
+  title. In a fresh session Claude offers a picker and reads the chosen one; in a session with
+  history the list is printed by the hook at no token cost, and a number copies that `@<path>`
+  line to the clipboard.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added

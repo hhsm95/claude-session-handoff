@@ -118,6 +118,26 @@ claude --plugin-dir /path/to/claude-session-handoff
 `/clear` stays a plain `/clear`: the plugin injects nothing into new sessions, so using a handoff
 is always your choice.
 
+### Finding a saved handoff
+
+```text
+/session-handoff:list [number]
+```
+
+Lists the handoffs saved for the current folder (at most the 10 newest are kept), newest first,
+with their date in local time and their title. Worktrees have folders of their own, so run it from
+the folder where the handoff was made.
+
+- **In a fresh session** (right after `/clear`, before any reply), Claude shows a picker with the
+  four newest: move with the arrows and press Enter, and it reads the chosen handoff. Type the
+  number of an older one under *Other*. This costs two short requests over an almost empty,
+  cached context. With a single handoff there is nothing to pick: its `@<path>` line goes to the
+  clipboard instead, without Claude.
+- **In a session with history** the hook prints the numbered list itself and the prompt never
+  reaches Claude, so it costs no tokens: every request there would re-read the whole session.
+- `/session-handoff:list 3` copies the `@<path>` line of handoff 3 to the clipboard, also without
+  Claude. Paste it to resume.
+
 ## Keeping the cache warm
 
 ```text
@@ -205,6 +225,7 @@ Requires [uv](https://docs.astral.sh/uv/) and, optionally, [Task](https://taskfi
 uv sync
 task check       # ruff + mypy (strict) + pytest, what CI runs
 task dev         # claude --plugin-dir .
+task dev TARGET=/abs/project  # same plugin, Claude Code started in another folder
 ```
 
 The design, specs and task list live in `openspec/`. See [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -14,7 +14,7 @@ from typing import Optional
 
 MIN_PYTHON = (3, 11)
 # Same pattern as `constants.COMMAND_PATTERN`; a test keeps them equal.
-COMMAND_PATTERN = r"^\s*/(session-handoff:)?(handoff|savings)(\s|$)"
+COMMAND_PATTERN = r"^\s*/(session-handoff:)?(handoff|savings|list)(\s|$)"
 # Only this event can be blocked; every other event must end in exit 0 whatever fails.
 BLOCKABLE_EVENT = "UserPromptSubmit"
 BLOCKING_EXIT_CODE = 2  # exit 2 blocks a UserPromptSubmit prompt whatever stdout holds
@@ -33,7 +33,7 @@ def run(raw_input: str) -> None:
 
 
 def blocked_command_name(raw_input: str) -> Optional[str]:  # noqa: UP045 (old Python grammar)
-    """The command (`handoff` or `savings`) this prompt runs, or `None` when it must not block."""
+    """The command (`handoff`, `savings`, `list`) to block on, or `None` when it must not block."""
     try:
         payload = json.loads(raw_input)
         # A payload without the event name predates the other events: it is a prompt.

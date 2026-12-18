@@ -191,9 +191,10 @@ PENDING_DIR_NAME: Final = "pending"
 SESSION_ID_PATTERN: Final = r"[A-Za-z0-9-]{1,64}"
 
 # --- Command and hook protocol -----------------------------------------------------------------
-COMMAND_PATTERN: Final = r"^\s*/(session-handoff:)?(handoff|savings)(\s|$)"
+COMMAND_PATTERN: Final = r"^\s*/(session-handoff:)?(handoff|savings|list)(\s|$)"
 HANDOFF_COMMAND_PATTERN: Final = r"^\s*/(session-handoff:)?handoff(\s|$)"
 SAVINGS_COMMAND_PATTERN: Final = r"^\s*/(session-handoff:)?savings(\s|$)"
+LIST_COMMAND_PATTERN: Final = r"^\s*/(session-handoff:)?list(\s|$)"
 PLUGIN_VERSION: Final = "0.3.0"  # a test keeps it equal to `.claude-plugin/plugin.json`
 HAIKU_FLAG: Final = "--haiku"
 CONTEXT_BLOCK_TAG: Final = "session-handoff"
@@ -277,6 +278,40 @@ SAVINGS_AUTO_LIMIT_LABEL: Final = "auto limit"
 SAVINGS_UNKNOWN_TEMPLATE: Final = "  Not measurable (unknown cache TTL or metadata): {count}"
 SAVINGS_ESTIMATE_NOTE: Final = (
     'Estimate: "without compacting" assumes the cache expired when the gap exceeded its TTL.'
+)
+
+# --- Handoff list ------------------------------------------------------------------------------
+LIST_ERROR_BLOCK_MESSAGE_TEMPLATE: Final = (
+    "Listing handoffs failed: {error}. See {log_path} for details."
+)
+LIST_FAILURE_LOG_MESSAGE: Final = "listing handoffs failed"
+LIST_EMPTY_MESSAGE: Final = "No handoffs saved for this project yet: run /session-handoff:handoff."
+LIST_HEADER: Final = "Saved handoffs for this project (newest first):"
+LIST_ENTRY_TEMPLATE: Final = "{number}. {saved_at} · {title}\n   @{path}"
+LIST_FOOTER: Final = "Run /session-handoff:list <number> to copy one to the clipboard."
+LIST_SELECTED_TEMPLATE: Final = (
+    "Handoff {number}: {title}\n\n{resume_line}\n\nPaste it{clipboard_note}."
+)
+LIST_SELECTED_CLIPBOARD_NOTE: Final = " (already in your clipboard)"
+LIST_BAD_SELECTION_TEMPLATE: Final = (
+    "'{selection}' is not a handoff number: give a number between 1 and {count}."
+)
+LIST_DATE_FORMAT: Final = "%Y-%m-%d %H:%M"
+LIST_TITLE_MAX_CHARS: Final = 80
+LIST_TITLE_ELLIPSIS: Final = "…"
+LIST_PICKER_MAX_OPTIONS: Final = 4  # the most options one AskUserQuestion question accepts
+LIST_PICKER_ENTRY_TEMPLATE: Final = "{number}. {saved_at} · {title} — {path}"
+LIST_PICKER_TEMPLATE: Final = (
+    "The user ran /list at the start of a fresh session to resume a saved handoff. "
+    'Ask which one with the AskUserQuestion tool: a single question with header "Handoff" and '
+    "one option for each of the first {options} handoffs below, in order, with the number, date "
+    "and time as the label and the title as the description. Add no other options; the user can "
+    "type the number of an older one under Other.\n"
+    "When they choose, use the Read tool to read that handoff file in full, then reply with one "
+    "short line naming the handoff you loaded and wait for their instructions: do not start on "
+    "its next steps. If they decline or their answer matches no handoff, say so in one line and "
+    "stop. Use no other tool.\n\n"
+    "Saved handoffs (newest first):\n{entries}"
 )
 
 # --- Clipboard ---------------------------------------------------------------------------------
