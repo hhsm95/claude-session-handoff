@@ -225,8 +225,11 @@ def run_broken_event(root: Path, payload: dict[str, str]) -> subprocess.Complete
     )
 
 
-@pytest.mark.parametrize("prompt", ["/savings", "/session-handoff:savings", "/savings extra"])
-def test_the_savings_command_is_blocked_when_the_package_cannot_load(
+@pytest.mark.parametrize(
+    "prompt",
+    ["/savings", "/session-handoff:savings", "/savings extra", "/list", "/session-handoff:list 2"],
+)
+def test_the_savings_and_list_commands_are_blocked_when_the_package_cannot_load(
     tmp_path: Path, prompt: str
 ) -> None:
     result = run_broken(broken_plugin_root(tmp_path), prompt)
@@ -240,6 +243,7 @@ def test_the_savings_command_is_blocked_when_the_package_cannot_load(
         ("/savings", "/savings", "/handoff"),
         ("/session-handoff:savings", "/savings", "/handoff"),
         ("/handoff focus", "/handoff", "/savings"),
+        ("/session-handoff:list 3", "/list", "/handoff"),
     ],
 )
 def test_the_failure_message_names_the_command_that_was_blocked(
@@ -251,7 +255,9 @@ def test_the_failure_message_names_the_command_that_was_blocked(
     assert other not in result.stderr
 
 
-@pytest.mark.parametrize("prompt", ["/savingsx", "/session-handoff:savingsx", "savings"])
+@pytest.mark.parametrize(
+    "prompt", ["/savingsx", "/session-handoff:savingsx", "savings", "/listx", "list"]
+)
 def test_lookalike_prompts_are_not_blocked_when_the_package_cannot_load(
     tmp_path: Path, prompt: str
 ) -> None:

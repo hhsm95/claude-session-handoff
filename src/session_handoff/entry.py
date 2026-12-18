@@ -15,7 +15,13 @@ from typing import TextIO
 
 from session_handoff.backfill import backfill_ledger
 from session_handoff.clipboard import copy_to_clipboard
-from session_handoff.command import HandoffCommand, is_savings_command, parse_command
+from session_handoff.command import (
+    HandoffCommand,
+    ListCommand,
+    is_savings_command,
+    parse_command,
+    parse_list_command,
+)
 from session_handoff.compaction_hooks import run_post_compact, run_pre_compact, run_stop
 from session_handoff.constants import (
     CHARS_PER_TOKEN,
@@ -25,6 +31,12 @@ from session_handoff.constants import (
     HANDOFFS_DIR,
     HOOK_EVENT_KEY,
     KEY_FILES_MAX,
+    LIST_BAD_SELECTION_TEMPLATE,
+    LIST_EMPTY_MESSAGE,
+    LIST_ERROR_BLOCK_MESSAGE_TEMPLATE,
+    LIST_FAILURE_LOG_MESSAGE,
+    LIST_SELECTED_CLIPBOARD_NOTE,
+    LIST_SELECTED_TEMPLATE,
     LOG_FILE_NAME,
     MODEL_DOCUMENT_MAX_CHARS,
     POST_COMPACT_EVENT_NAME,
@@ -58,6 +70,13 @@ from session_handoff.handoff_doc import (
     render_deterministic_sections,
     validate_model_answer,
 )
+from session_handoff.handoff_list import (
+    SavedHandoff,
+    list_handoffs,
+    render_listing,
+    render_picker_context,
+    select_handoff,
+)
 from session_handoff.hook_output import context_block, emit_block, emit_context
 from session_handoff.hook_runtime import (
     LOGGER,
@@ -70,7 +89,13 @@ from session_handoff.hook_runtime import (
 from session_handoff.ledger import read_ledger
 from session_handoff.mode import Mode, ModeDecision, decide_mode_safely
 from session_handoff.savings_report import render_report
-from session_handoff.storage import HandoffPaths, handoff_paths, write_digest, write_handoff
+from session_handoff.storage import (
+    HandoffPaths,
+    handoff_paths,
+    project_slug,
+    write_digest,
+    write_handoff,
+)
 from session_handoff.transcript import Transcript, read_transcript
 
 
@@ -154,6 +179,18 @@ def run_hook(raw_input: str, stdout: TextIO, dependencies: HookDependencies) -> 
             dependencies,
             stdout,
         )
+    elif (list_command := parse_list_command(prompt)) is not None:
+
+        def deliver_list(base_dir: Path) -> None:
+            _deliver_list(json.loads(raw_input), list_command, dependencies, base_dir, stdout)
+
+        _run_blocking(
+            deliver_list,
+            LIST_ERROR_BLOCK_MESSAGE_TEMPLATE,
+            LIST_FAILURE_LOG_MESSAGE,
+            dependencies,
+            stdout,
+        )
 
 
 def _run_blocking(
@@ -192,6 +229,57 @@ def _deliver_savings(dependencies: HookDependencies, base_dir: Path, stdout: Tex
         recorded_at=dependencies.now(),
     )
     emit_block(render_report(read_ledger(base_dir)), stdout)
+
+
+def _deliver_list(
+    payload: object,
+    command: ListCommand,
+    dependencies: HookDependencies,
+    base_dir: Path,
+    stdout: TextIO,
+) -> None:
+    """Block with the list or the chosen line; only a fresh session hands the picker to the model.
+
+    In a session with history every model request re-reads it, so the list stays free there.
+    """
+    fields = string_fields(payload, ("transcript_path", "cwd"))
+    handoffs = list_handoffs(base_dir / project_slug(Path(fields["cwd"])))
+    local_tz = dependencies.now().astimezone().tzinfo or UTC
+    if not handoffs:
+        emit_block(LIST_EMPTY_MESSAGE, stdout)
+    elif command.selection:
+        chosen = select_handoff(handoffs, command.selection)
+        if chosen is None:
+            reason = LIST_BAD_SELECTION_TEMPLATE.format(
+                selection=command.selection, count=len(handoffs)
+            )
+            emit_block(reason, stdout)
+        else:
+            emit_block(_copy_selected(chosen, handoffs.index(chosen) + 1, dependencies), stdout)
+    elif not _is_fresh_session(Path(fields["transcript_path"])):
+        emit_block(render_listing(handoffs, local_tz), stdout)
+    elif len(handoffs) == 1:  # a picker needs two options: nothing to choose, so copy it
+        emit_block(_copy_selected(handoffs[0], 1, dependencies), stdout)
+    else:
+        emit_context(render_picker_context(handoffs, local_tz), stdout)
+
+
+def _copy_selected(chosen: SavedHandoff, number: int, dependencies: HookDependencies) -> str:
+    resume_line = RESUME_LINE_TEMPLATE.format(path=chosen.path)
+    copied = dependencies.copy_to_clipboard(resume_line)
+    return LIST_SELECTED_TEMPLATE.format(
+        number=number,
+        title=chosen.title,
+        resume_line=resume_line,
+        clipboard_note=LIST_SELECTED_CLIPBOARD_NOTE if copied else "",
+    )
+
+
+def _is_fresh_session(transcript_path: Path) -> bool:
+    """No model request yet: the transcript is missing or holds only the user's side."""
+    if not transcript_path.exists():
+        return True
+    return not read_transcript(transcript_path).requests
 
 
 _EVENT_HANDLERS: dict[str, Callable[[str, TextIO, HookDependencies], None]] = {
