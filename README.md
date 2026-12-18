@@ -167,11 +167,15 @@ each compaction and reports the totals. It never reaches the model.
 
 - **What it compares.** Without the compaction, coming back after the cache TTL has passed would
   re-write the whole context (`preTokens`) as uncached input. With it, the first request after the
-  compaction writes a much smaller context. The report shows both totals and the difference. If
-  the cache was still alive, the baseline is only an estimate of the usual write of one turn, and
-  the report says so.
-- **Auto idle and auto limit.** Automatic compactions are reported in two groups: `auto idle`,
-  when the session had been idle for about an hour or more, and `auto limit`, when the context
+  compaction writes a much smaller context. The report shows both totals and the difference.
+- **Only an expired cache has a measurable saving.** If you came back while the cache was still
+  alive, there was no full re-write to avoid. Those compactions are mostly the ones Claude Code
+  makes anyway when the context fills up; the plugin only gives their summary the handoff format.
+  They do save tokens, on every later turn that reads the smaller context instead of the whole
+  history, but there is no session without the compaction to compare with. The report only counts
+  them, with no token figure, and they never change the savings.
+- **Auto idle and auto limit.** Automatic compactions are counted in two groups: `auto idle`,
+  when the session had been idle for 30 minutes or more, and `auto limit`, when the context
   filled up while you were working.
 - **Overhead is separate.** The compaction itself reads the old context from the cache and writes
   a summary. Those tokens are of different kinds than the uncached input being compared, so they

@@ -82,16 +82,25 @@ block and never fail visibly.
 session's model receives nothing. Before reporting it SHALL back-fill the ledger from every
 `*.jsonl` under `~/.claude/projects` (main session files only), adding the boundaries not yet in
 the ledger and refreshing `unused` ones. The report SHALL show, over records with status
-`measured` or `unused`: number of compactions (measured and unused), total `counterfactual_uncached`,
-total `actual_uncached`, total `saved`, savings percentage (`saved / counterfactual_uncached`),
-total overhead (cached read and output), and the same totals per trigger. The `auto` trigger is
-split into `auto idle` (`idle_before` of at least 30 minutes) and `auto limit` (less than that);
-an `auto` record without `idle_before` stays `auto` and `manual` is not split. `unknown` records
-are only counted.
+`measured` or `unused`: number of compactions (measured and unused); over the `measured` records
+whose cache had expired (`gap_seconds > ttl_seconds`), their number, total
+`counterfactual_uncached`, total `actual_uncached`, total `saved` and savings percentage
+(`saved / counterfactual_uncached`), left out when there are none; on a line apart, only the
+number of `measured` records with the cache alive (`gap_seconds <= ttl_seconds`, or either value
+missing), with no token figure, because their saving falls on later turns that cannot be compared
+with a session that did not compact; total overhead (cached read and output); and the number of
+compactions per trigger. The `auto` trigger is split into
+`auto idle` (`idle_before` of at least 30 minutes) and `auto limit` (less than that); an `auto`
+record without `idle_before` stays `auto` and `manual` is not split. `unknown` records are only
+counted.
 
 #### Scenario: Report
 - **WHEN** the ledger holds 7 measured and 5 unused compactions
-- **THEN** the block message shows 12 compactions (7 measured, 5 unused), the token totals, the savings percentage and the per-trigger breakdown
+- **THEN** the block message shows 12 compactions (7 measured, 5 unused), the token totals, the savings percentage and the per-trigger counts
+
+#### Scenario: Compactions with the cache alive stay out of the savings
+- **WHEN** the ledger holds one measured compaction whose cache had expired (counterfactual 1,000, actual 250) and one whose cache was alive (counterfactual 10, actual 1,000,000)
+- **THEN** the savings are 750 tokens (75.0%), and the cache-alive compaction is only counted on its own line, with no token figure
 
 #### Scenario: Empty ledger
 - **WHEN** no transcript has any compaction
