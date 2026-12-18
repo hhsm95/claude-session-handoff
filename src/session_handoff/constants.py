@@ -256,17 +256,27 @@ SAVINGS_FAILURE_LOG_MESSAGE: Final = "savings report failed"
 BACKFILL_UNREADABLE_LOG_TEMPLATE: Final = "back-fill skipped an unreadable transcript: {path}"
 SAVINGS_EMPTY_MESSAGE: Final = "No compactions found in your transcripts: nothing to report yet."
 SAVINGS_HEADER_TEMPLATE: Final = (
-    "Compaction savings ({total} compactions: {measured} measured, {unused} unused)"
+    "Compaction savings ({total}: {measured} measured, {unused} unused)"
 )
-SAVINGS_WITHOUT_TEMPLATE: Final = "  Uncached tokens without compacting: {tokens:>{width}}"
-SAVINGS_WITH_TEMPLATE: Final = "  Uncached tokens with compacting:    {tokens:>{width}}"
-SAVINGS_SAVED_TEMPLATE: Final = "  Saved: {saved} tokens{percent}"
+# Only a return after the cache expired has a measurable saving. With the cache alive (mostly
+# context-limit compactions, which Claude Code makes anyway) the saving comes on later turns over
+# the smaller context, and there is no session without the compaction to compare them with.
+SAVINGS_EXPIRED_TEMPLATE: Final = "  Cache expired before you came back ({count}):"
+SAVINGS_WITHOUT_TEMPLATE: Final = "    Uncached tokens without compacting: {tokens:>{width}}"
+SAVINGS_WITH_TEMPLATE: Final = "    Uncached tokens with compacting:    {tokens:>{width}}"
+SAVINGS_SAVED_TEMPLATE: Final = "    Saved: {saved} tokens{percent}"
+SAVINGS_LIVE_TEMPLATE: Final = (
+    "  Cache still alive ({count}): not counted; they save on later turns, which can't be measured"
+)
+SAVINGS_COMPACTION_SINGULAR: Final = "compaction"
+SAVINGS_COMPACTION_PLURAL: Final = "compactions"
+SAVINGS_COUNT_TEMPLATE: Final = "{count} {noun}"
 SAVINGS_OVERHEAD_TEMPLATE: Final = (
     "  Compaction overhead: {cached_read} cached read, {output} output"
 )
 SAVINGS_TRIGGERS_PREFIX: Final = "  By trigger: "
 SAVINGS_TRIGGER_SEPARATOR: Final = " · "
-SAVINGS_TRIGGER_TEMPLATE: Final = "{trigger} {count}{percent}"
+SAVINGS_TRIGGER_TEMPLATE: Final = "{trigger} {count}"
 SAVINGS_PERCENT_TEMPLATE: Final = " ({value:.1f}%)"
 SAVINGS_NO_TRIGGER_LABEL: Final = "unknown"
 # An automatic compaction after at least this much quiet is the idle kind: the cache had already
@@ -276,9 +286,6 @@ SAVINGS_AUTO_TRIGGER: Final = "auto"
 SAVINGS_AUTO_IDLE_LABEL: Final = "auto idle"
 SAVINGS_AUTO_LIMIT_LABEL: Final = "auto limit"
 SAVINGS_UNKNOWN_TEMPLATE: Final = "  Not measurable (unknown cache TTL or metadata): {count}"
-SAVINGS_ESTIMATE_NOTE: Final = (
-    'Estimate: "without compacting" assumes the cache expired when the gap exceeded its TTL.'
-)
 
 # --- Handoff list ------------------------------------------------------------------------------
 LIST_ERROR_BLOCK_MESSAGE_TEMPLATE: Final = (

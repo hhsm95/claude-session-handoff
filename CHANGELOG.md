@@ -7,6 +7,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `/session-handoff:savings` no longer reports negative savings because of compactions made while
+  the cache was still alive, which are mostly the ones Claude Code makes anyway when the context
+  fills up. Their saving falls on later turns and cannot be measured, so they are now only
+  counted on a line of their own, and the savings and their percentage cover only compactions
+  whose cache had expired. The per-trigger breakdown shows counts only, and an empty savings block
+  is left out.
+
 ## [0.4.0] - 2026-12-17
 
 ### Added
