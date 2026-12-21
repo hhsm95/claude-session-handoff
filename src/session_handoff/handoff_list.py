@@ -60,7 +60,9 @@ def select_handoff(handoffs: tuple[SavedHandoff, ...], selection: str) -> SavedH
     return handoffs[number - 1] if 1 <= number <= len(handoffs) else None
 
 
-def render_listing(handoffs: tuple[SavedHandoff, ...], local_tz: tzinfo) -> str:
+def render_listing(
+    handoffs: tuple[SavedHandoff, ...], local_tz: tzinfo, *, footer: str = LIST_FOOTER
+) -> str:
     entries = "\n".join(
         LIST_ENTRY_TEMPLATE.format(
             number=number,
@@ -70,7 +72,7 @@ def render_listing(handoffs: tuple[SavedHandoff, ...], local_tz: tzinfo) -> str:
         )
         for number, item in enumerate(handoffs, start=1)
     )
-    return SECTION_SEPARATOR.join((LIST_HEADER, entries, LIST_FOOTER))
+    return SECTION_SEPARATOR.join((LIST_HEADER, entries, footer))
 
 
 def render_picker_context(handoffs: tuple[SavedHandoff, ...], local_tz: tzinfo) -> str:
