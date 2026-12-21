@@ -1,0 +1,10 @@
+{
+  "name": "session-handoff",
+  "version": "0.6.0",
+  "description": "Summarize a Codex session for a fresh start.",
+  "hooks": "./hooks/codex.json",
+  "interface": {
+    "displayName": "Session Handoff",
+    "shortDescription": "Resume work from a concise summary"
+  }
+}

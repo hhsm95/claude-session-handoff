@@ -1,7 +1,10 @@
 # claude-session-handoff
 
-A Claude Code plugin that turns a long session into a short handoff document you can resume in a
-fresh session, without paying to re-read the whole conversation once its prompt cache has expired.
+A plugin for **Claude Code and Codex CLI** that turns a long session into a short Markdown
+handoff you can resume in a fresh session. It can reuse the current session or generate the
+handoff from a compact digest in a separate model session.
+
+See [Claude Code installation](#claude-code) or [Codex CLI installation and usage](#codex-cli).
 
 ```text
 > /session-handoff:handoff keep going with the parser bug; CI is fine now
@@ -90,6 +93,8 @@ The handoff is capped at 32,000 characters (about 8K tokens).
 
 ## Install
 
+### Claude Code
+
 In Claude Code:
 
 ```text
@@ -102,6 +107,32 @@ To try a local checkout without installing it:
 ```bash
 claude --plugin-dir /path/to/claude-session-handoff
 ```
+
+### Codex CLI
+
+The local marketplace also packages a Codex CLI handoff. From the repository root:
+
+```bash
+codex plugin marketplace add "$PWD"
+codex plugin add session-handoff@session-handoff
+```
+
+Start Codex, open `/hooks` and review and trust both Session Handoff hooks. Run the install
+command again to update an existing install.
+
+- `:handoff [focus]` uses the current session when the OpenAI provider is signed in with
+  ChatGPT. The `Stop` hook saves the final answer as Markdown, regardless of elapsed time.
+- `:handoff --cold [focus]` always sends a compact digest to an ephemeral
+  `codex exec --model gpt-6-luna` session. The prompt hook blocks the command in the original
+  session. With API-key, custom-provider, or unrecognized authentication, the plugin uses the
+  warm path only when the rollout shows model activity within the last four minutes.
+- `:handoffs` lists saved handoffs for the current directory.
+- `:handoffs 1` returns the prompt for opening the first listed handoff.
+
+Start a fresh Codex session and paste the prompt returned by the hook. On macOS it is also copied to
+the clipboard when available. Files live under `${CODEX_HOME:-~/.codex}/handoffs/`. When the
+rollout reports usage for a warm handoff, `handoff.log` records input tokens, cached input
+tokens, and their ratio. The cold path requires access to GPT-6 Luna.
 
 ## Usage
 
