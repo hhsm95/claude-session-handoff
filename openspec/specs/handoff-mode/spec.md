@@ -4,7 +4,7 @@
 Choose between warm mode (the session's own model writes the handoff from its cached context) and cold mode (Haiku writes it while the prompt is blocked) from the transcript's cache TTL and the time since the last request, falling back to cold on any doubt.
 ## Requirements
 ### Requirement: Conservative mode decision
-The system SHALL choose warm mode only when the TTL of the last main-thread request that wrote to
+For a typed `/handoff`, the system SHALL choose warm mode only when the TTL of the last main-thread request that wrote to
 the cache is known, and the idle time since the last main-thread request (the last entry that
 carried `usage`) is under that TTL's threshold: 50 min for `1h` and 4 min for `5m`. The TTL is
 `1h` only when that request wrote no `ephemeral_5m_input_tokens`, because the 5-minute part is the
@@ -44,7 +44,7 @@ time. In every other case the system SHALL choose cold mode.
 - **THEN** the mode is cold
 
 ### Requirement: Forcing Haiku
-If the `/handoff` arguments include `--haiku`, the system SHALL use cold mode whatever the idle
+If the arguments of a typed `/handoff` include `--haiku`, the system SHALL use cold mode whatever the idle
 time. The flag SHALL be removed from the focus text.
 
 #### Scenario: Live cache with --haiku
@@ -82,4 +82,40 @@ the model writes only the text between them, verbatim, without the two marker li
 - **WHEN** the user passes a focus of thousands of words
 - **THEN** the block carries only its first 1,000 characters, `additionalContext` stays under
   9,500 characters and the closing instruction is still present
+
+### Requirement: Handoff requested in the user's own words
+When the main-thread model loads `session-handoff:handoff` with the `Skill` tool, the system SHALL
+save the digest and return the `<session-handoff>` block of warm mode as `additionalContext` of
+`PostToolUse`, whatever the cache TTL and the idle time, and SHALL NOT call Haiku. The tool
+arguments, without `--haiku`, are the focus. With a focus, the closing instruction SHALL ask the
+model to name it in its answer, before the resume line. A call made by a subagent (a payload with
+an `agent_id`) SHALL write nothing and get a block that tells it to answer that only the main
+conversation can write a handoff. Any other skill SHALL get no output.
+
+#### Scenario: Request with a focus
+- **WHEN** the model calls `Skill` with `skill: "session-handoff:handoff"` and
+  `args: "the parser bug"`
+- **THEN** the `PostToolUse` output has a `<session-handoff>` block with the absolute handoff path
+  and `User priority: the parser bug`, and the digest exists on disk
+
+#### Scenario: Expired cache
+- **WHEN** the last recorded request is 5 hours old
+- **THEN** the output is still the warm block and Haiku is not called
+
+#### Scenario: Another skill
+- **WHEN** the skill is not `session-handoff:handoff`
+- **THEN** the hook exits with no output and writes nothing
+
+#### Scenario: Subagent
+- **WHEN** the payload has an `agent_id`
+- **THEN** the block says that only the main conversation can write a handoff, and no file is
+  written
+
+#### Scenario: --haiku in a request
+- **WHEN** the arguments are `--haiku the parser`
+- **THEN** the output is the warm block with the focus `the parser`
+
+#### Scenario: Pipeline failure
+- **WHEN** an exception is raised while the block is prepared
+- **THEN** it is logged, and the block tells the model to report the error and write no handoff
 
