@@ -201,7 +201,7 @@ LIST_COMMAND_PATTERN: Final = r"^\s*/(session-handoff:)?list(\s|$)"
 # another plugin's or the user's own skill.
 HANDOFF_SKILL_NAME: Final = "session-handoff:handoff"
 SKILL_TOOL: Final = "Skill"
-PLUGIN_VERSION: Final = "0.4.1"  # a test keeps it equal to `.claude-plugin/plugin.json`
+PLUGIN_VERSION: Final = "0.5.0"  # a test keeps it equal to `.claude-plugin/plugin.json`
 HAIKU_FLAG: Final = "--haiku"
 CONTEXT_BLOCK_TAG: Final = "session-handoff"
 USER_PROMPT_SUBMIT_EVENT_NAME: Final = "UserPromptSubmit"

@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
 ### Added
 
 - Asking for a handoff in your own words now creates it: Claude loads the command itself and writes
@@ -14,6 +16,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   asked you to type `/session-handoff:handoff`.
 - A handoff with a focus opens with a `## Focus` section, also when you type the command and in
   Codex.
+- Codex CLI support: `:handoff [--cold] [focus]` saves a handoff from the current Codex session, or
+  from a compact digest with GPT-6 Luna, and `:handoffs [number]` lists the saved ones. See
+  "Codex CLI" in the README.
+
+### Security
+
+- Secrets in the focus are redacted before it reaches the handoff.
 
 ## [0.4.1] - 2026-12-17
 
