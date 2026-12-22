@@ -101,6 +101,7 @@ HANDOFF_MODEL_SECTIONS: Final = (
     "Next steps",
     "How to verify",
 )
+HANDOFF_FOCUS_SECTION: Final = "Focus"  # first, and only when the user gave a focus
 HANDOFF_REQUIRED_SECTIONS: Final = ("Goal", "Current state", "Next steps")
 KEY_FILES_HEADING: Final = "## Key files"
 KEY_FILES_OMITTED_NOTE: Final = "(omitted to fit the size limit)"
@@ -131,7 +132,8 @@ HANDOFF_FORMAT_INSTRUCTIONS: Final = (
 INVALID_TITLE_TEMPLATE: Final = "the answer does not start with '{title}'"
 INVALID_SECTION_TEMPLATE: Final = "the answer has no '## {section}' section"
 HANDOFF_PRIORITY_INSTRUCTIONS: Final = (
-    "Order Goal and Next steps by that priority and drop whatever it marks as irrelevant."
+    "State that priority in the Focus section, in one or two sentences. "
+    "Order Goal and Next steps by it and drop whatever it marks as irrelevant."
 )
 
 # --- Haiku call --------------------------------------------------------------------------------
@@ -195,10 +197,15 @@ COMMAND_PATTERN: Final = r"^\s*/(session-handoff:)?(handoff|savings|list)(\s|$)"
 HANDOFF_COMMAND_PATTERN: Final = r"^\s*/(session-handoff:)?handoff(\s|$)"
 SAVINGS_COMMAND_PATTERN: Final = r"^\s*/(session-handoff:)?savings(\s|$)"
 LIST_COMMAND_PATTERN: Final = r"^\s*/(session-handoff:)?list(\s|$)"
+# The name the `Skill` tool gets when the model loads the command itself. A bare `handoff` may be
+# another plugin's or the user's own skill.
+HANDOFF_SKILL_NAME: Final = "session-handoff:handoff"
+SKILL_TOOL: Final = "Skill"
 PLUGIN_VERSION: Final = "0.4.1"  # a test keeps it equal to `.claude-plugin/plugin.json`
 HAIKU_FLAG: Final = "--haiku"
 CONTEXT_BLOCK_TAG: Final = "session-handoff"
 USER_PROMPT_SUBMIT_EVENT_NAME: Final = "UserPromptSubmit"
+POST_TOOL_USE_EVENT_NAME: Final = "PostToolUse"
 PRE_COMPACT_EVENT_NAME: Final = "PreCompact"
 POST_COMPACT_EVENT_NAME: Final = "PostCompact"
 STOP_EVENT_NAME: Final = "Stop"
@@ -206,8 +213,8 @@ HOOK_EVENT_KEY: Final = "hook_event_name"
 
 # --- User-facing strings -----------------------------------------------------------------------
 HOOK_INACTIVE_MESSAGE: Final = (
-    "Type /session-handoff:handoff yourself: the handoff only runs when you type the command. "
-    "If you already typed it, the session-handoff hook is not active; check /hooks."
+    "No handoff was written: the session-handoff hook did not run. "
+    "Check /hooks and ~/.claude/handoffs/handoff.log."
 )
 SAVINGS_HOOK_INACTIVE_MESSAGE: Final = (
     "Type /session-handoff:savings yourself: the report only runs when you type the command. "
@@ -331,6 +338,10 @@ WARM_BLOCK_INTRO: Final = (
     "The user ran /handoff. Write a handoff document for this session, from the conversation "
     "you already have in context."
 )
+REQUESTED_BLOCK_INTRO: Final = (
+    "The user asked for a handoff in their own words. Write a handoff document for this session, "
+    "from the conversation you already have in context."
+)
 WARM_TARGET_TEMPLATE: Final = "Target file (absolute path): {path}"
 WARM_FORMAT_HEADING: Final = "Format of the document you write:"
 WARM_SECTIONS_INTRO: Final = (
@@ -345,6 +356,21 @@ WARM_CLOSING_TEMPLATE: Final = (
     "else, with the path alone on its own line and no backticks around it:\n"
     "Handoff ready. To resume: /clear, then paste this line:\n"
     "@{path}"
+)
+# The model chose this focus from the request, so its answer shows it for the user to correct.
+REQUESTED_FOCUS_CLOSING_TEMPLATE: Final = (
+    "Write the file with the Write tool. Then answer with exactly these three lines and nothing "
+    "else, with the path alone on its own line and no backticks around it:\n"
+    "**Focus:** <the user priority below, in one short sentence>\n"
+    "Handoff ready. To resume: /clear, then paste this line:\n"
+    "@{path}"
+)
+REQUESTED_ERROR_TEMPLATE: Final = (
+    "Do not write a handoff and do not use any tools. Reply only with this sentence: {reason}"
+)
+# A subagent did not see the session, so it cannot hand it off.
+REQUESTED_BY_SUBAGENT_MESSAGE: Final = (
+    "No handoff was written: only the main conversation can write one, not a subagent."
 )
 # Claude Code moves hook output over 10,000 characters into a file; stay clear of that.
 WARM_CONTEXT_MAX_CHARS: Final = 9_500

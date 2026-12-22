@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Asking for a handoff in your own words now creates it: Claude loads the command itself and writes
+  the handoff in warm mode, with what you want to do next as the focus. Before, it stopped and
+  asked you to type `/session-handoff:handoff`.
+- A handoff with a focus opens with a `## Focus` section, also when you type the command and in
+  Codex.
+
 ## [0.4.1] - 2026-12-17
 
 ### Fixed

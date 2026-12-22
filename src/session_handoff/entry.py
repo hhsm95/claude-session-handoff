@@ -1,4 +1,4 @@
-"""Hook orchestration: the `/handoff` pipeline behind the `UserPromptSubmit` hook.
+"""Hook orchestration: the handoff pipeline, for a typed `/handoff` and for a model's request.
 
 `run_hook` is the whole pipeline with injectable dependencies; `main` only binds it to the real
 stdin, stdout, clock and tools.
@@ -21,6 +21,7 @@ from session_handoff.command import (
     is_savings_command,
     parse_command,
     parse_list_command,
+    parse_skill_call,
 )
 from session_handoff.compaction_hooks import run_post_compact, run_pre_compact, run_stop
 from session_handoff.constants import (
@@ -40,7 +41,12 @@ from session_handoff.constants import (
     LOG_FILE_NAME,
     MODEL_DOCUMENT_MAX_CHARS,
     POST_COMPACT_EVENT_NAME,
+    POST_TOOL_USE_EVENT_NAME,
     PRE_COMPACT_EVENT_NAME,
+    REQUESTED_BLOCK_INTRO,
+    REQUESTED_BY_SUBAGENT_MESSAGE,
+    REQUESTED_ERROR_TEMPLATE,
+    REQUESTED_FOCUS_CLOSING_TEMPLATE,
     RESUME_LINE_TEMPLATE,
     SAVINGS_ERROR_BLOCK_MESSAGE_TEMPLATE,
     SAVINGS_FAILURE_LOG_MESSAGE,
@@ -101,7 +107,6 @@ from session_handoff.transcript import Transcript, read_transcript
 
 @dataclass(frozen=True)
 class _HookInput:
-    prompt: str
     session_id: str
     transcript_path: Path
     cwd: Path
@@ -114,6 +119,31 @@ class _Prepared:
     paths: HandoffPaths
     digest: str
     extras: HandoffExtras
+
+
+@dataclass(frozen=True)
+class _OnFailure:
+    """How a failed pipeline is logged and told to the user, by default blocking the prompt."""
+
+    reason_template: str
+    log_message: str
+    emit: Callable[[str, TextIO], None] = emit_block
+
+
+@dataclass(frozen=True)
+class _WarmTexts:
+    """What the warm block says differently for a typed command and for a request."""
+
+    event: str
+    intro: str
+    closing_template: str
+
+
+_TYPED_TEXTS = _WarmTexts(USER_PROMPT_SUBMIT_EVENT_NAME, WARM_BLOCK_INTRO, WARM_CLOSING_TEMPLATE)
+_REQUESTED_TEXTS = _WarmTexts(
+    POST_TOOL_USE_EVENT_NAME, REQUESTED_BLOCK_INTRO, REQUESTED_FOCUS_CLOSING_TEMPLATE
+)
+_REQUESTED_TEXTS_WITHOUT_FOCUS = replace(_REQUESTED_TEXTS, closing_template=WARM_CLOSING_TEMPLATE)
 
 
 def main(raw_input: str) -> None:
@@ -164,18 +194,20 @@ def run_hook(raw_input: str, stdout: TextIO, dependencies: HookDependencies) -> 
         def deliver_handoff(base_dir: Path) -> None:
             _deliver(json.loads(raw_input), command, dependencies, base_dir, stdout)
 
-        _run_blocking(
-            deliver_handoff, ERROR_BLOCK_MESSAGE_TEMPLATE, "handoff failed", dependencies, stdout
+        _run_reporting_failures(
+            deliver_handoff,
+            _OnFailure(ERROR_BLOCK_MESSAGE_TEMPLATE, "handoff failed"),
+            dependencies,
+            stdout,
         )
     elif is_savings_command(prompt):
 
         def deliver_savings(base_dir: Path) -> None:
             _deliver_savings(dependencies, base_dir, stdout)
 
-        _run_blocking(
+        _run_reporting_failures(
             deliver_savings,
-            SAVINGS_ERROR_BLOCK_MESSAGE_TEMPLATE,
-            SAVINGS_FAILURE_LOG_MESSAGE,
+            _OnFailure(SAVINGS_ERROR_BLOCK_MESSAGE_TEMPLATE, SAVINGS_FAILURE_LOG_MESSAGE),
             dependencies,
             stdout,
         )
@@ -184,23 +216,58 @@ def run_hook(raw_input: str, stdout: TextIO, dependencies: HookDependencies) -> 
         def deliver_list(base_dir: Path) -> None:
             _deliver_list(json.loads(raw_input), list_command, dependencies, base_dir, stdout)
 
-        _run_blocking(
+        _run_reporting_failures(
             deliver_list,
-            LIST_ERROR_BLOCK_MESSAGE_TEMPLATE,
-            LIST_FAILURE_LOG_MESSAGE,
+            _OnFailure(LIST_ERROR_BLOCK_MESSAGE_TEMPLATE, LIST_FAILURE_LOG_MESSAGE),
             dependencies,
             stdout,
         )
 
 
-def _run_blocking(
+def run_post_tool_use(raw_input: str, stdout: TextIO, dependencies: HookDependencies) -> None:
+    """Give the model the warm block when it loaded the handoff command itself.
+
+    Always warm: the model already read its context to get here, so there is no re-read to avoid.
+    """
+    payload = json.loads(raw_input)
+    command = parse_skill_call(payload)
+    if command is None:
+        return
+    if payload.get("agent_id"):
+        _tell_model_to_stop(REQUESTED_BY_SUBAGENT_MESSAGE, stdout)
+        return
+
+    def deliver_request(base_dir: Path) -> None:
+        hook_input = _parse_input(payload)
+        transcript = read_transcript(hook_input.transcript_path)
+        prepared = _prepare(hook_input, transcript, dependencies.now(), base_dir)
+        LOGGER.info("mode=%s requested by the model", Mode.WARM.value)
+        texts = _REQUESTED_TEXTS if command.focus else _REQUESTED_TEXTS_WITHOUT_FOCUS
+        _deliver_warm(command, prepared, dependencies, stdout, texts)
+
+    _run_reporting_failures(
+        deliver_request,
+        _OnFailure(ERROR_BLOCK_MESSAGE_TEMPLATE, "requested handoff failed", _tell_model_to_stop),
+        dependencies,
+        stdout,
+    )
+
+
+def _tell_model_to_stop(reason: str, stdout: TextIO) -> None:
+    text = REQUESTED_ERROR_TEMPLATE.format(reason=reason)
+    emit_context(text, stdout, event=POST_TOOL_USE_EVENT_NAME)
+
+
+def _run_reporting_failures(
     deliver: Callable[[Path], None],
-    error_template: str,
-    log_message: str,
+    on_failure: _OnFailure,
     dependencies: HookDependencies,
     stdout: TextIO,
 ) -> None:
-    """Run a command's pipeline under the file log; any failure becomes the block's message."""
+    """Run a command's pipeline under the file log; any failure is reported, by default as a block.
+
+    Only a typed command can still be blocked; a request the model made reports to the model.
+    """
     log_location = f"{HANDOFFS_DIR}/{LOG_FILE_NAME}"
     try:
         base_dir = base_dir_of(dependencies)
@@ -210,13 +277,13 @@ def _run_blocking(
             try:
                 deliver(base_dir)
             except Exception:
-                LOGGER.exception(log_message)
+                LOGGER.exception(on_failure.log_message)
                 raise
-    except Exception as error:  # fail safe: a failed command must never reach the model
-        reason = error_template.format(
+    except Exception as error:  # fail safe: a failed typed command must never reach the model
+        reason = on_failure.reason_template.format(
             error=str(error) or type(error).__name__, log_path=log_location
         )
-        emit_block(reason, stdout)
+        on_failure.emit(reason, stdout)
 
 
 def _deliver_savings(dependencies: HookDependencies, base_dir: Path, stdout: TextIO) -> None:
@@ -284,6 +351,7 @@ def _is_fresh_session(transcript_path: Path) -> bool:
 
 _EVENT_HANDLERS: dict[str, Callable[[str, TextIO, HookDependencies], None]] = {
     USER_PROMPT_SUBMIT_EVENT_NAME: run_hook,
+    POST_TOOL_USE_EVENT_NAME: run_post_tool_use,
     PRE_COMPACT_EVENT_NAME: run_pre_compact,
     POST_COMPACT_EVENT_NAME: run_post_compact,
     STOP_EVENT_NAME: run_stop,
@@ -313,15 +381,14 @@ def _deliver(
     prepared = _prepare(hook_input, load_transcript(), now, base_dir)
     LOGGER.info("mode=%s idle_minutes=%s", decision.mode.value, decision.idle_minutes)
     if decision.mode is Mode.WARM:
-        _deliver_warm(command, prepared, dependencies, stdout)
+        _deliver_warm(command, prepared, dependencies, stdout, _TYPED_TEXTS)
     else:
         _deliver_cold(command, decision, prepared, dependencies, stdout)
 
 
 def _parse_input(payload: object) -> _HookInput:
-    fields = string_fields(payload, ("prompt", "session_id", "transcript_path", "cwd"))
+    fields = string_fields(payload, ("session_id", "transcript_path", "cwd"))
     return _HookInput(
-        prompt=fields["prompt"],
         session_id=fields["session_id"],
         transcript_path=Path(fields["transcript_path"]),
         cwd=Path(fields["cwd"]),
@@ -373,20 +440,21 @@ def _deliver_warm(
     prepared: _Prepared,
     dependencies: HookDependencies,
     stdout: TextIO,
+    texts: _WarmTexts,
 ) -> None:
     apply_retention_safely(prepared.paths.handoff.parent)
     dependencies.copy_to_clipboard(_resume_line(prepared.paths))
-    emit_context(_warm_block_text(command, prepared), stdout)
+    emit_context(_warm_block_text(command, prepared, texts), stdout, event=texts.event)
 
 
-def _warm_block_text(command: HandoffCommand, prepared: _Prepared) -> str:
+def _warm_block_text(command: HandoffCommand, prepared: _Prepared, texts: _WarmTexts) -> str:
     """The warm block under the context limit: the focus is capped, then key files drop, then git.
 
     The limit is measured on the final text, wrapped as it is emitted.
     """
     focus = keep_start(command.focus, WARM_FOCUS_MAX_CHARS)
     for key_files_limit in range(min(len(prepared.extras.activity), KEY_FILES_MAX), -1, -1):
-        text = _compose_warm_block(focus, prepared, key_files_limit)
+        text = _compose_warm_block(focus, prepared, key_files_limit, texts)
         overflow = len(context_block(text)) - WARM_CONTEXT_MAX_CHARS
         if overflow <= 0:
             return text
@@ -394,17 +462,19 @@ def _warm_block_text(command: HandoffCommand, prepared: _Prepared) -> str:
     shortened = replace(
         prepared.extras, git_text=keep_start(git_text, max(0, len(git_text) - overflow))
     )
-    return _compose_warm_block(focus, replace(prepared, extras=shortened), key_files_limit=0)
+    return _compose_warm_block(focus, replace(prepared, extras=shortened), 0, texts)
 
 
-def _compose_warm_block(focus: str, prepared: _Prepared, key_files_limit: int) -> str:
+def _compose_warm_block(
+    focus: str, prepared: _Prepared, key_files_limit: int, texts: _WarmTexts
+) -> str:
     target = prepared.paths.handoff
     instructions = format_instructions(focus, MODEL_DOCUMENT_MAX_CHARS)
     return SECTION_SEPARATOR.join(
         [
-            WARM_BLOCK_INTRO,
+            texts.intro,
             WARM_TARGET_TEMPLATE.format(path=target),
-            WARM_CLOSING_TEMPLATE.format(path=target),
+            texts.closing_template.format(path=target),
             f"{WARM_FORMAT_HEADING}\n{instructions}",
             "\n".join(
                 [

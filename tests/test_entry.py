@@ -438,6 +438,16 @@ def test_warm_context_has_the_target_path_format_and_verbatim_sections(
     assert recorder.copied == [f"@{target}"]
 
 
+def test_a_typed_command_does_not_ask_the_answer_to_name_the_focus(
+    tmp_path: Path, write_transcript: TranscriptWriter
+) -> None:
+    transcript = write_transcript(JUST_NOW, cache_1h=True)
+
+    output = run(tmp_path, "/handoff only the parser", transcript, Recorder())
+
+    assert "**Focus:**" not in warm_context_of(output)
+
+
 def warm_context_of(output: dict[str, object]) -> str:
     specific = output["hookSpecificOutput"]
     assert isinstance(specific, dict)

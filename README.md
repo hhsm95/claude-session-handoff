@@ -56,11 +56,23 @@ model. The hook reads the session transcript and picks one of two modes.
 | **Cold** | The cache has expired, or the hook cannot be sure it is alive | Claude Haiku, through `claude -p` on your subscription. The hook **blocks** the prompt, so the session's model receives nothing | A fraction of a cent of Haiku |
 | **Warm** | Less than 50 minutes since the last request (4 minutes with a 5-minute TTL) | The session's own model, which saw everything. The prompt goes through with instructions, and the context is read from cache | Cents: a cached read plus about 6K output tokens |
 
-- Any doubt (unknown TTL, unreadable transcript, an error) means cold. There is deliberately no
-  way to force warm, because forcing it with an expired cache would pay the full re-read.
+- Any doubt (unknown TTL, unreadable transcript, an error) means cold. For a
+  typed command there is deliberately no way to force warm, because forcing it with an expired cache would pay the full re-read.
 - `--haiku` forces cold when you want to save quota on the large model.
 - If the hook itself cannot run (for example, `python3` older than 3.11), it still blocks
   `/session-handoff:handoff` with exit code 2, and every other prompt is left alone.
+
+### Asking in your own words
+
+You can also just ask: "create a handoff, next we fix the parser bug". Claude loads the command
+itself, a `PostToolUse` hook on the `Skill` tool gives it the warm-mode instructions, and it writes
+the handoff with what you want to do next as the focus. Its answer names that focus, so you can
+correct it.
+
+This path is always warm, because your message has already reached the model. If you come back to a
+session whose cache has expired, type the command instead: only a typed command can be blocked
+before the full re-read. `/session-handoff:savings` and `/session-handoff:list` always have to be
+typed.
 
 ### The handoff
 
@@ -75,7 +87,8 @@ Cold mode first builds a deterministic **digest** of the transcript with plain c
   before, it starts from the last compaction summary.
 
 Haiku turns the digest into a fixed format: Goal, Current state, Decisions and why, Ruled out and
-why, Next steps, How to verify. Code then appends Key files and Branch / commits, plus a pointer
+why, Next steps, How to verify. If you gave a focus, the document opens with a Focus section that
+states it. Code then appends Key files and Branch / commits, plus a pointer
 to the full digest. Warm mode gives the session's model the same format and the same
 code-generated sections.
 

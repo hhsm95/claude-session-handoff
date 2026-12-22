@@ -9,6 +9,7 @@ from session_handoff.constants import (
     BRANCH_HEADING,
     DIGEST_LINE_TEMPLATE,
     HANDOFF_COLD_RULES,
+    HANDOFF_FOCUS_SECTION,
     HANDOFF_FORMAT_INSTRUCTIONS,
     HANDOFF_MAX_CHARS,
     HANDOFF_MODEL_SECTIONS,
@@ -48,9 +49,8 @@ class InvalidHandoffError(Exception):
 
 def format_instructions(focus: str, max_chars: int = MODEL_DOCUMENT_MAX_CHARS) -> str:
     """Format, limits and user priority: what any writer of the handoff must be told."""
-    layout = "\n".join(
-        [f"{HANDOFF_TITLE_PREFIX}: <topic>", *(f"## {name}" for name in HANDOFF_MODEL_SECTIONS)]
-    )
+    sections = (HANDOFF_FOCUS_SECTION, *HANDOFF_MODEL_SECTIONS) if focus else HANDOFF_MODEL_SECTIONS
+    layout = "\n".join([f"{HANDOFF_TITLE_PREFIX}: <topic>", *(f"## {name}" for name in sections)])
     parts = [HANDOFF_FORMAT_INSTRUCTIONS.format(format=layout, max_chars=max_chars)]
     if focus:
         parts.append(USER_PRIORITY_TEMPLATE.format(focus=focus))

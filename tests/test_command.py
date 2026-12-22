@@ -91,3 +91,11 @@ def test_list_arguments_become_the_selection(prompt: str, selection: str) -> Non
 )
 def test_other_prompts_are_not_the_list_command(prompt: str) -> None:
     assert parse_list_command(prompt) is None
+
+
+def test_a_secret_in_the_focus_is_redacted() -> None:
+    command = parse_command("/handoff deploy with TOKEN=abc123secret")
+
+    assert command is not None
+    assert "abc123secret" not in command.focus
+    assert command.focus.startswith("deploy with")
