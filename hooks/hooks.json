@@ -11,6 +11,18 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/run.py\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
     "PreCompact": [
       {
         "hooks": [

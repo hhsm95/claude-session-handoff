@@ -30,14 +30,16 @@ def context_block(text: str) -> str:
     return f"<{CONTEXT_BLOCK_TAG}>\n{text}\n</{CONTEXT_BLOCK_TAG}>"
 
 
-def emit_context(text: str, stream: TextIO | None = None) -> None:
-    """Let the prompt through with `text` added to the model's context, inside the handoff tag."""
+def emit_context(
+    text: str, stream: TextIO | None = None, *, event: str = USER_PROMPT_SUBMIT_EVENT_NAME
+) -> None:
+    """Let `event` go on with `text` added to the model's context, inside the handoff tag."""
     block = context_block(text)
     _write(
         json.dumps(
             {
                 "hookSpecificOutput": {
-                    "hookEventName": USER_PROMPT_SUBMIT_EVENT_NAME,
+                    "hookEventName": event,
                     "additionalContext": block,
                 }
             },

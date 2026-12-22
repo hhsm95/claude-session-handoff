@@ -266,8 +266,8 @@ def test_lookalike_prompts_are_not_blocked_when_the_package_cannot_load(
     assert result.returncode == 0
 
 
-@pytest.mark.parametrize("event", ["PreCompact", "PostCompact", "Stop"])
-def test_compaction_and_stop_events_exit_0_silently_when_the_package_cannot_load(
+@pytest.mark.parametrize("event", ["PostToolUse", "PreCompact", "PostCompact", "Stop"])
+def test_non_prompt_events_exit_0_silently_when_the_package_cannot_load(
     tmp_path: Path, event: str
 ) -> None:
     payload = {"hook_event_name": event, "prompt": "/handoff", "session_id": "s1"}
@@ -287,7 +287,7 @@ def test_an_explicit_user_prompt_event_is_still_blocked(tmp_path: Path) -> None:
     assert result.returncode == BLOCKING_EXIT_CODE
 
 
-@pytest.mark.parametrize("event", ["PreCompact", "PostCompact", "Stop"])
+@pytest.mark.parametrize("event", ["PostToolUse", "PreCompact", "PostCompact", "Stop"])
 def test_the_script_exits_0_for_a_non_prompt_event_on_an_unsupported_python(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], event: str
 ) -> None:
@@ -347,7 +347,13 @@ def hook_entries() -> dict[str, list[dict[str, object]]]:
 def test_every_event_runs_the_same_command() -> None:
     entries = hook_entries()
 
-    assert set(entries) == {"UserPromptSubmit", "PreCompact", "PostCompact", "Stop"}
+    assert set(entries) == {
+        "UserPromptSubmit",
+        "PostToolUse",
+        "PreCompact",
+        "PostCompact",
+        "Stop",
+    }
     commands = {hooks[0]["command"] for hooks in entries.values()}
     assert len(commands) == 1
 

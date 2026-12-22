@@ -107,6 +107,17 @@ def test_prompt_has_no_priority_without_a_focus() -> None:
     assert "Order Goal and Next steps" not in prompt
 
 
+def test_a_focus_adds_a_focus_section_before_the_goal() -> None:
+    instructions = format_instructions("the parser")
+
+    assert "\n## Focus\n## Goal\n" in instructions
+    assert "State that priority in the Focus section" in instructions
+
+
+def test_without_a_focus_there_is_no_focus_section() -> None:
+    assert "Focus" not in format_instructions("")
+
+
 def test_format_instructions_carry_the_same_format_limit_and_focus() -> None:
     instructions = format_instructions("fix the cache", max_chars=777)
 

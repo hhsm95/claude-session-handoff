@@ -22,10 +22,11 @@ CI runs `task check` on Linux, macOS and Windows.
 
 ## Architecture
 
-**Entry points.** `hooks/hooks.json` (Claude Code) wires `UserPromptSubmit`, `PreCompact`,
-`PostCompact` and `Stop` to `hooks/run.py`. `hooks/codex.json` wires Codex's hooks to
-`hooks/run_codex.py` → `session_handoff.codex_hook`. The `commands/*.md` files only exist so the
-slash commands autocomplete; the hook intercepts them before the model sees them.
+**Entry points.** `hooks/hooks.json` (Claude Code) wires `UserPromptSubmit`, `PostToolUse`
+(matcher `Skill`), `PreCompact`, `PostCompact` and `Stop` to `hooks/run.py`. `hooks/codex.json`
+wires Codex's hooks to `hooks/run_codex.py` → `session_handoff.codex_hook`. The `commands/*.md` files only exist so the
+slash commands autocomplete; the hook intercepts them before the model sees them. The exception is
+`commands/handoff.md`: the model may load it when the user asks for a handoff in their own words.
 
 **`hooks/run.py` must stay import-free and old-grammar (3.6+).** It puts `src/` on `sys.path` and
 imports the package lazily, so that if Python is too old or the package fails to load it can still
@@ -34,16 +35,18 @@ block `/handoff`, `/savings` and `/list` with exit 2. Its `COMMAND_PATTERN` dupl
 `UserPromptSubmit` may block; every other event must exit 0 whatever fails.
 
 **Dispatch.** `entry.dispatch_hook` routes by `hook_event_name`. `run_hook` handles the three
-commands through `_run_blocking`: any exception after a command is recognized becomes a block
+commands through `_run_reporting_failures`: any exception after a command is recognized becomes a block
 message (a failed command must never reach the model, since that costs a full uncached re-read).
-Ordinary prompts produce no output. `compaction_hooks.py` handles PreCompact/PostCompact/Stop and
-must never fail visibly.
+Ordinary prompts produce no output. `run_post_tool_use` answers a `Skill` call to
+`session-handoff:handoff` made by the main thread: always warm, and a failure is reported through
+the context because there is no prompt left to block. `compaction_hooks.py` handles
+PreCompact/PostCompact/Stop and must never fail visibly.
 
 **Handoff pipeline** (`entry._deliver`):
 1. `transcript.read_transcript` parses the JSONL defensively (bad lines/fields are skipped, never
    raise). `codex_transcript.py` adapts Codex rollouts into the same representation.
 2. `mode.decide_mode_safely` picks warm or cold from the cache TTL (`cache_ttl.py`) and idle
-   time. Any doubt means cold; there is intentionally no way to force warm.
+   time. Any doubt means cold; a typed command intentionally has no way to force warm.
 3. `digest.build_digest` renders a redacted (`redact.py`) digest; `bash_refs.py` counts files named
    in shell commands; `git_info.py` adds branch/commits/status.
 4. Cold: `haiku.run_haiku` runs `claude -p --model haiku` with provider env vars stripped, the

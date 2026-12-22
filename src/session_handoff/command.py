@@ -6,9 +6,12 @@ from dataclasses import dataclass
 from session_handoff.constants import (
     HAIKU_FLAG,
     HANDOFF_COMMAND_PATTERN,
+    HANDOFF_SKILL_NAME,
     LIST_COMMAND_PATTERN,
     SAVINGS_COMMAND_PATTERN,
+    SKILL_TOOL,
 )
+from session_handoff.redact import redact_secrets
 
 _COMMAND = re.compile(HANDOFF_COMMAND_PATTERN)
 _SAVINGS_COMMAND = re.compile(SAVINGS_COMMAND_PATTERN)
@@ -37,11 +40,30 @@ def parse_command(prompt: str) -> HandoffCommand | None:
     match = _COMMAND.match(prompt)
     if match is None:
         return None
-    words = prompt[match.end() :].split()
+    return _with_arguments(prompt[match.end() :])
+
+
+def parse_skill_call(payload: object) -> HandoffCommand | None:
+    """The handoff a model asked for with the `Skill` tool, or `None` for any other call."""
+    if not isinstance(payload, dict):
+        return None
+    tool_input = payload.get("tool_input")
+    if payload.get("tool_name") != SKILL_TOOL or not isinstance(tool_input, dict):
+        return None
+    skill = tool_input.get("skill")
+    if not isinstance(skill, str) or skill.strip().removeprefix("/") != HANDOFF_SKILL_NAME:
+        return None
+    arguments = tool_input.get("args")
+    return _with_arguments(arguments if isinstance(arguments, str) else "")
+
+
+def _with_arguments(arguments: str) -> HandoffCommand:
+    """The focus is redacted because the handoff repeats it."""
+    words = arguments.split()
     focus_words = [word for word in words if word != HAIKU_FLAG]
     return HandoffCommand(
         force_haiku=len(focus_words) != len(words),
-        focus=" ".join(focus_words),
+        focus=redact_secrets(" ".join(focus_words)),
     )
 
 
